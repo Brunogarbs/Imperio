@@ -43,9 +43,14 @@ main{max-width:600px;margin:0 auto;padding:24px 16px 40px}
 .set label{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-bottom:2px solid var(--line);font-size:17px}
 .set label.w{display:block}.set label.w select,.set label.w input{margin-top:6px}.set .row{padding:10px 0}
 .tema{display:block;margin-top:24px;font-weight:700}.tema select,.tema input{margin-top:6px;font-weight:400}
-.ps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0;padding:0;list-style:none}
-.ps li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;background:#fff;border-radius:12px;padding-left:8px;border:2px solid var(--line);font-size:16px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
-.ps button{border:0;background:none;min-width:36px;padding:0;font-size:24px}
+.ps{display:grid;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.ps li{position:relative;display:grid;grid-template-columns:auto 1.4em auto minmax(0,1fr) auto;align-items:center;gap:8px;background:#fff;border-radius:12px;border:2px solid var(--line);font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.ps i{font-style:normal;text-align:right;color:var(--soft)}
+.ps button{border:0;background:none;min-width:48px;padding:0;font-size:24px}
+.ps .grip{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:var(--soft)}
+.ps .grip svg{display:block;margin:auto;pointer-events:none}
+.ps li.mv{border-color:var(--sky);background:#ffd9d2}
+.ps.drag li{transition:transform .15s}.ps.drag li.up{transition:none;z-index:1;border-color:var(--ink);box-shadow:0 8px 20px #38060f40}
 .dock{position:sticky;bottom:0;background:var(--sheet);padding:12px 0;margin-top:20px}.dock .go{margin:0}
 .add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
 .sh{width:30px;height:36px;flex:none}
@@ -84,7 +89,7 @@ const TEMAS={
 'Livre':['Pelé','Ayrton Senna','Cleópatra','Einstein','Papai Noel','Chapeuzinho Vermelho','Santos Dumont','Shrek','Capivara','Sherlock Holmes','Dom Pedro I','Saci']};
 const KEY='imperio-v1';
 const fresh=()=>({ph:'setup',ps:[],tema:'Livre',meu:'',fk:1,rd:2,sec:15,voz:1,rule:'alvo',cur:0,fakes:[],order:[],start:0,log:[]});
-let S=fresh(),adj=false,sel=-1,err='',run=0,quit=false,utt;
+let S=fresh(),adj=false,mv=-1,drag=null,dragged=false,sel=-1,err='',run=0,quit=false,utt;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const theme=()=>S.tema==='outro'?(S.meu.trim()||'Livre'):S.tema;
 
@@ -120,7 +125,8 @@ setup(){
   return `<h2>Quem vai jogar?</h2><p class="soft">Coloque os nomes na ordem da roda. Dá para digitar vários de uma vez, separados por vírgula. Mínimo de 3 pessoas; com 8 ou mais fica melhor.</p>
   <form class="add" id="addf"><input id="pn" maxlength="60" autocomplete="off" aria-label="Nome do jogador" placeholder="Ana, Beto…"><button>Adicionar</button></form>
   <div class="err" role="alert">${esc(err)}</div>
-  <ul class="ps">${S.ps.map((p,i)=>`<li>${shield(i)}<span>${esc(p.n)}</span><button data-a="del" data-i="${i}" aria-label="Remover ${esc(p.n)}">×</button></li>`).join('')}</ul>
+  ${n>1?`<p class="soft" role="status">${mv>=0?`Agora toque na alça de quem vai trocar de lugar com ${esc(S.ps[mv].n)}.`:'Mudou a roda? Arraste pela alça, ou toque na alça de duas pessoas para trocá-las de lugar.'}</p>`:''}
+  <ul class="ps">${S.ps.map((p,i)=>`<li class="${i===mv?'mv':''}"><button class="grip" data-a="grip" data-i="${i}" aria-pressed="${i===mv}" aria-label="Mover ${esc(p.n)}, posição ${i+1} de ${n}"><svg width="22" height="16" aria-hidden="true"><path d="M1 2H21M1 8H21M1 14H21" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button><i>${i+1}</i>${shield(i)}<span>${esc(p.n)}</span><button data-a="del" data-i="${i}" aria-label="Remover ${esc(p.n)}">×</button></li>`).join('')}</ul>
   <label class="tema">Tema dos nomes<select id="tema">${opt(S.tema,[...Object.keys(TEMAS).map(k=>[k,k]),['outro','Outro tema…']])}</select></label>
   ${S.tema==='outro'?`<label class="tema">Seu tema<input id="meu" maxlength="40" autocomplete="off" value="${esc(S.meu)}"></label>`:''}
   <details id="adj"${adj?' open':''}><summary>Ajustes da partida</summary><div class="set">
@@ -156,7 +162,7 @@ function draw(top){
   $('sub').textContent=S.ph==='setup'?'Guarde os nomes. Conquiste a roda.':'Tema: '+theme();
   if(top)scrollTo(0,0);
 }
-const go=ph=>{S.ph=ph;sel=-1;err='';quit=false;draw(ph!=='setup')};
+const go=ph=>{S.ph=ph;sel=mv=-1;err='';quit=false;draw(ph!=='setup')};
 function nextWriter(){
   const i=S.ps.findIndex(p=>!p.s);
   if(i>=0){S.cur=i;return go('pass')}
@@ -208,7 +214,11 @@ async function read(){
 }
 function move(r){const g=game();S.log.push({g:g.t,t:sel,r});go(game().lead.length===1?'end':'play')}
 const A={
-  del:i=>{S.ps.splice(i,1);err='';draw()},
+  del:i=>{S.ps.splice(i,1);err='';mv=-1;draw()},
+  grip:i=>{
+    if(dragged)return;
+    if(mv<0)mv=i;else{[S.ps[mv],S.ps[i]]=[S.ps[i],S.ps[mv]];mv=-1}
+    draw();grip(i).focus({preventScroll:true})},
   begin:()=>{hush();voiceMsg='';startRound()},
   mine:()=>{go('write');$('sec1').focus()},
   redo:i=>{S.ps[i].s='';nextWriter()},
@@ -220,10 +230,51 @@ const A={
   askquit:()=>{quit=true;draw()},stay:()=>{quit=false;draw()},
   quit:()=>{hush();S.ps.forEach(p=>p.s='');S.log=[];go('setup')}};
 $('app').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](+b.dataset.i)});
+// Reordenar a roda: arrastar pela alça, ou setas do teclado
+const grip=i=>document.querySelectorAll('.grip')[i];
+const place=(a,b)=>{S.ps.splice(b,0,...S.ps.splice(a,1));mv=-1;draw()};
+function dragStep(){
+  if(!drag)return;
+  const d=drag,edge=110;
+  if(d.on){
+    const v=d.y<edge?d.y-edge:d.y>innerHeight-edge?d.y-innerHeight+edge:0;
+    if(v)scrollBy(0,v/8);
+    const last=d.box.length-1,me=d.box[d.i];
+    const dy=Math.max(d.box[0].top-me.top,Math.min(d.box[last].bottom-me.bottom,d.y+scrollY-d.y0));
+    d.to=d.i;
+    d.box.forEach((b,k)=>{const mid=(b.top+b.bottom)/2;if(k>d.i&&me.bottom+dy>mid)d.to=k;if(k<d.i&&me.top+dy<mid&&k<d.to)d.to=k});
+    const h=me.bottom-me.top+8;
+    d.li.forEach((l,k)=>{l.style.transform=`translateY(${k===d.i?dy:k>d.i&&k<=d.to?-h:k<d.i&&k>=d.to?h:0}px)`});
+  }
+  requestAnimationFrame(dragStep);
+}
+$('app').addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');if(!g||drag||e.button)return;
+  const li=[...document.querySelectorAll('.ps li')],i=+g.dataset.i;dragged=false;
+  drag={id:e.pointerId,i,to:i,li,y:e.clientY,y0:e.clientY+scrollY,on:false,box:li.map(l=>{const b=l.getBoundingClientRect();return{top:b.top+scrollY,bottom:b.bottom+scrollY}})};
+  try{g.setPointerCapture(e.pointerId)}catch{}
+  dragStep();
+});
+document.addEventListener('pointermove',e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  drag.y=e.clientY;
+  if(!drag.on&&Math.abs(e.clientY+scrollY-drag.y0)>6){drag.on=dragged=true;drag.li[drag.i].classList.add('up');drag.li[0].parentNode.classList.add('drag')}
+});
+const drop=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const d=drag;drag=null;if(!d.on)return;
+  setTimeout(()=>{dragged=false},300);
+  place(d.i,e.type==='pointerup'?d.to:d.i);
+};
+document.addEventListener('pointerup',drop);document.addEventListener('pointercancel',drop);
+$('app').addEventListener('keydown',e=>{
+  const g=e.target.closest('.grip'),s={ArrowUp:-1,ArrowDown:1}[e.key];if(!g||!s||drag)return;
+  e.preventDefault();const i=+g.dataset.i,j=i+s;if(S.ps[j]){place(i,j);grip(j).focus()}
+});
 $('app').addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='addf'){
-    err='';
+    err='';mv=-1;
     for(const n of $('pn').value.split(/[,;\n]/).map(s=>s.trim().slice(0,24)).filter(Boolean)){
       if(S.ps.length>=MAX){err=`O limite é de ${MAX} pessoas.`;break}
       if(S.ps.some(p=>p.n.toLowerCase()===n.toLowerCase())){err=`Já existe ${n} na roda. Use um apelido ou sobrenome.`;continue}
