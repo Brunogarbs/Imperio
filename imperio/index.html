@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jogo do Império</title>
+<meta name="description" content="Jogo de festa Império para um celular só, passado de mão em mão. Cada jogador digita um nome secreto e tenta conquistar os outros.">
+<link rel="stylesheet" href="../comum.css?v=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap">
+</head>
+<body>
+<header><div class="bar"><div><a class="back" href="../">‹ Jogos</a><h1>Império</h1></div><p id="sub">Guarde os nomes. Conquiste a roda.</p></div><svg id="sky" viewBox="0 0 400 150" role="img" aria-label="Castelo com uma torre para cada jogador"></svg><div class="ground"></div></header>
+<main id="app"></main>
+<script src="../comum.js?v=1"></script>
+<script>
+{
+// Temas e nomes falsos: edite aqui para acrescentar os seus
+const TEMAS={
+'Personagens bíblicos':['Moisés','Davi','Golias','Ester','Rute','Jonas','Sansão','Dalila','Noé','Débora','Gideão','Zaqueu','Lázaro','Barnabé','Raabe','Elias'],
+'Cantores e bandas':['Roberto Carlos','Ivete Sangalo','Tim Maia','Marisa Monte','Djavan','Elis Regina','Queen','Beatles','Michael Jackson','Adele','Alcione','Legião Urbana'],
+'Desenhos e filmes':['Shrek','Pica-Pau','Scooby-Doo','Bob Esponja','Mônica','Cebolinha','Simba','Batman','Harry Potter','Homem-Aranha','Popeye','Moana'],
+'Comidas':['Coxinha','Lasanha','Pão de queijo','Brigadeiro','Feijoada','Pastel','Açaí','Strogonoff','Tapioca','Churrasco','Pudim','Moqueca'],
+'Animais':['Capivara','Ornitorrinco','Girafa','Tamanduá','Pinguim','Jacaré','Coruja','Polvo','Lhama','Suricato','Tucano','Preguiça'],
+'Profissões':['Bombeiro','Dentista','Astronauta','Padeiro','Juiz','Mágico','Carteiro','Veterinária','Piloto','Garçom','Detetive','Eletricista'],
+'Lugares do mundo':['Japão','Egito','Bahia','Paris','Islândia','Gramado','Nova York','Peru','Amazônia','Roma','Austrália','Fernando de Noronha'],
+'Livre':['Pelé','Ayrton Senna','Cleópatra','Einstein','Papai Noel','Chapeuzinho Vermelho','Santos Dumont','Shrek','Capivara','Sherlock Holmes','Dom Pedro I','Saci']};
+const KEY='imperio-v1',ficha=(i,b)=>shield(i,S.ps[i].n,b);
+const fresh=()=>({ph:'setup',ps:[],tema:'Livre',meu:'',fk:1,rd:2,sec:15,voz:1,rule:'alvo',cur:0,fakes:[],order:[],start:0,log:[]});
+let S=fresh(),sel=-1,err='';
+const save=()=>store(KEY,S);
+const theme=()=>S.tema==='outro'?(S.meu.trim()||'Livre'):S.tema;
+
+// O placar é sempre recalculado a partir das jogadas, por isso desfazer é só tirar a última
+function game(){
+  const n=S.ps.length,b=S.ps.map((_,i)=>i);let t=S.start;
+  const next=f=>{for(let k=1;k<=n;k++){const j=(f+k)%n;if(b[j]===j)return j}return f};
+  for(const m of S.log){
+    if(m.r==='ok')b.forEach((x,i)=>{if(x===m.t)b[i]=m.g});
+    else t=m.r==='no'&&S.rule==='alvo'?m.t:next(m.g);
+  }
+  return{b,t,lead:b.map((x,i)=>i).filter(i=>b[i]===i)};
+}
+function sky(){const g=S.ph==='play'||S.ph==='end'?game():null;$('sky').innerHTML=arte.imperio(S.ph==='setup'?Roda.n.length||7:S.ps.length,g?.b,S.ph==='play'?g.t:-1)}
+const V={
+setup(){
+  return `${Roda.html('Mínimo de 3 pessoas; com 8 ou mais fica melhor.')}
+  <label class="tema">Tema dos nomes<select id="tema">${opt(S.tema,[...Object.keys(TEMAS).map(k=>[k,k]),['outro','Outro tema…']])}</select></label>
+  ${S.tema==='outro'?`<label class="tema">Seu tema<input id="meu" maxlength="40" autocomplete="off" value="${esc(S.meu)}"></label>`:''}
+  <details id="adj"><summary>Ajustes da partida</summary><div class="set">
+  ${S.tema==='outro'?'':`<label>Nomes falsos<select id="fk">${opt(S.fk,[[0,'Nenhum'],[1,'1'],[2,'2'],[3,'3']])}</select></label>`}
+  <label>Leituras da lista<select id="rd">${opt(S.rd,[[1,'1 vez'],[2,'2 vezes'],[3,'3 vezes']])}</select></label>
+  <label>Lista na tela<select id="sec">${opt(S.sec,[[0,'Não mostrar'],[15,'15 segundos'],[30,'30 segundos'],[60,'1 minuto']])}</select></label>
+  <label>Leitura em voz alta<select id="voz">${opt(S.voz,[[1,'O celular lê'],[0,'Alguém lê']])}</select></label>
+  ${S.voz?`<div class="w row"><button data-a="tv">Testar a voz</button><span id="vm" class="soft" role="status" style="flex:1 1 180px">${esc(voiceMsg)}</span></div>`:''}
+  <label class="w">Quando alguém erra, a vez passa para<select id="rule">${opt(S.rule,[['alvo','Quem recebeu o palpite'],['roda','A próxima pessoa da roda']])}</select></label></div></details>
+  <details><summary>Como se joga</summary><p>Cada pessoa digita um nome secreto dentro do tema. O jogo lê todos os nomes e esconde a lista.</p><p>Na sua vez, escolha alguém e diga em voz alta: “Ana, você é a Capivara?”. Se acertar, ela e todo o império dela passam para o seu, e você joga de novo. Se errar, a vez passa.</p><p>Quem foi conquistado ajuda seu líder a lembrar os nomes. Vence quem reunir todo mundo.</p></details>
+  ${Roda.start(3)}`},
+pass(){const p=S.ps[S.cur];return `<div class="stage">${ficha(S.cur)}<h2>Passe o celular para ${esc(p.n)}</h2><p class="soft">Os outros não podem olhar a tela. ${S.ps.filter(q=>q.s).length} de ${S.ps.length} nomes guardados.</p><button class="go" data-a="mine">O celular está comigo</button></div>${leave()}`},
+write(){return `<h2>${esc(S.ps[S.cur].n)}, qual é o seu nome secreto?</h2><p>Tema: <b>${esc(theme())}</b></p><p class="soft">Um bom blefe é um nome que todos achariam que é de outra pessoa.</p>
+  <form id="secf"><input id="sec1" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Nome secreto"><div class="err" role="alert">${esc(err)}</div><button class="go" style="margin-top:6px">Guardar e esconder</button></form>`},
+ready(){return `<div class="stage"><h2>Todos prontos?</h2><p>${S.order.length} nomes na lista${S.fakes.length?`, incluindo ${S.fakes.length} ${S.fakes.length>1?'falsos':'falso'}`:''}. Depois da leitura, ninguém mais pode consultar.</p><p class="soft">${S.voz?'Desligue o modo silencioso, aumente o volume e teste a voz antes.':'Uma pessoa lê em voz alta cada nome que aparecer.'}</p><button class="go" data-a="read">Ler os nomes</button>${S.voz?`<p style="margin-top:14px"><button data-a="tv">Testar a voz</button></p><p id="vm" class="soft" role="status">${esc(voiceMsg)}</p>`:''}</div>
+  ${S.log.length?'<div class="stage"><button class="txt" data-a="play">Voltar sem ler</button></div>':`<details><summary>Alguém quer trocar o nome</summary><div class="row">${S.ps.map((p,i)=>`<button data-a="redo" data-i="${i}">${esc(p.n)}</button>`).join('')}</div></details>${leave()}`}`},
+read(){return `<div class="stage"><p class="soft" id="rs" style="font-weight:600"></p><p class="err" id="rn" role="alert"></p><div id="rb"><div class="big">…</div></div><button data-a="hide">Esconder agora</button></div>`},
+play(){
+  const g=game(),me=S.ps[g.t],last=S.log.at(-1),team=i=>S.ps.filter((_,j)=>g.b[j]===i&&j!==i).map(p=>p.n),mine=team(g.t);
+  let m='';
+  if(last){const a=S.ps[last.g].n,b=S.ps[last.t]?.n;m=last.r==='ok'?`${b} era “${S.ps[last.t].s}” e agora faz parte do império de ${a}. Se não foi esse o palpite, desfaça.`:last.r==='no'?`${a} errou o palpite sobre ${b}.`:`${a} passou a vez.`}
+  return `<div class="turn">${ficha(g.t)}<div><p>É a vez de</p><h2>${esc(me.n)}</h2><p>${mine.length?`Com ${esc(mine.join(', '))}`:'Ainda sem conquistas'}</p></div></div>${m?`<div class="msg" role="status">${esc(m)}</div>`:''}
+  <p style="margin-top:20px"><b>Quem vai receber o palpite?</b></p>
+  <div class="emp">${g.lead.filter(i=>i!==g.t).map(i=>{const f=team(i);return `<button data-a="pick" data-i="${i}" class="${i===sel?'sel':''}" aria-pressed="${i===sel}">${ficha(i)}<span>${esc(S.ps[i].n)}</span><small>${f.length?'Com '+esc(f.join(', ')):'Ainda sem conquistas'}</small></button>`}).join('')}</div>
+  ${sel>=0?`<div class="ask"><p>${esc(S.ps[sel].n)}, ${esc(me.n)} acertou?</p><div class="row"><button class="yes" data-a="ok">Acertou</button><button class="no" data-a="no">Errou</button></div></div>`:''}
+  <div class="acts"><button data-a="undo" ${S.log.length?'':'disabled'}>Desfazer</button><button data-a="skip">Passar a vez</button><button data-a="again">Reler os nomes</button></div>${leave()}`},
+end(){const g=game(),w=g.lead[0];return `<div class="stage">${ficha(w)}<h2>${esc(S.ps[w].n)} conquistou o império!</h2><p>${S.log.filter(m=>m.r!=='skip').length} palpites até reunir ${S.ps.length} pessoas.</p></div>
+  <table><thead><tr><th>Jogador</th><th>Nome secreto</th></tr></thead><tbody>${S.ps.map(p=>`<tr><td>${esc(p.n)}</td><td><b>${esc(p.s)}</b></td></tr>`).join('')}${S.fakes.map(f=>`<tr><td class="soft">Nome falso</td><td>${esc(f)}</td></tr>`).join('')}</tbody></table>
+  <button class="go" data-a="again2">Jogar outra rodada</button><div class="row" style="margin-top:12px;justify-content:center"><button class="txt" data-a="quit">Mudar jogadores ou tema</button><button class="txt" data-a="undo">Desfazer último palpite</button></div>`}};
+function draw(top){
+  document.body.className=S.ph==='setup'||S.ph==='end'?'wide':'';paint(V[S.ph]());sky();save();
+  $('sub').textContent=S.ph==='setup'?'Guarde os nomes. Conquiste a roda.':'Tema: '+theme();
+  if(top)scrollTo(0,0);
+}
+const go=ph=>{S.ph=ph;sel=-1;err='';calm();draw(ph!=='setup')};
+function nextWriter(){
+  const i=S.ps.findIndex(p=>!p.s);
+  if(i>=0){S.cur=i;return go('pass')}
+  const used=S.ps.map(p=>norm(p.s));
+  S.fakes=S.tema==='outro'?[]:shuf(TEMAS[S.tema].filter(f=>!used.includes(norm(f)))).slice(0,S.fk);
+  S.order=shuf([...S.ps.map(p=>p.s),...S.fakes]);go('ready');
+}
+const startRound=()=>{S.ps.forEach(p=>p.s='');S.log=[];S.start=Math.floor(Math.random()*S.ps.length);nextWriter()};
+async function read(){
+  hush();const id=run;let mute=!S.voz;go('read');
+  for(let k=1;k<=S.rd;k++)for(let i=0;i<S.order.length;i++){
+    if(id!==run)return;
+    $('rs').textContent=`Leitura ${k} de ${S.rd}, nome ${i+1} de ${S.order.length}`;
+    $('rb').innerHTML=`<div class="big">${esc(S.order[i])}</div>`;
+    const [ok]=await Promise.all([mute?1:speak(S.order[i],id),wait(mute?2800:2200)]);
+    if(id!==run)return;
+    if(!ok){mute=true;$('rn').textContent=`A voz não funcionou (${why}). Leiam em voz alta os nomes que aparecem.`;await wait(2800);if(id!==run)return}
+  }
+  if(S.sec){
+    $('rb').innerHTML=`<ul class="list">${S.order.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`;
+    const end=Date.now()+S.sec*1000;
+    for(let l;(l=Math.ceil((end-Date.now())/1000))>0;){if(id!==run)return;$('rs').textContent=`A lista some em ${l} s`;await wait(250)}
+  }
+  if(id===run)go('play');
+}
+function move(r){const g=game();S.log.push({g:g.t,t:sel,r});go(game().lead.length===1?'end':'play')}
+const A={
+  begin:()=>{hush();voiceMsg='';S.ps=Roda.n.map(n=>({n,s:''}));startRound()},
+  mine:()=>{go('write');$('sec1').focus()},
+  redo:i=>{S.ps[i].s='';nextWriter()},
+  tv:testVoice,read,hide:()=>{hush();go('play')},play:()=>go('play'),again:()=>go('ready'),
+  pick:i=>{if(i!==game().t){sel=sel===i?-1:i;draw()}},
+  ok:()=>move('ok'),no:()=>move('no'),skip:()=>{sel=-1;move('skip')},
+  undo:()=>{S.log.pop();go('play')},
+  again2:()=>startRound(),
+  quit:()=>{hush();S.ps.forEach(p=>p.s='');S.log=[];go('setup')}};
+iniciar(A,draw);
+$('app').addEventListener('submit',e=>{
+  if(e.target.id!=='secf')return;
+  e.preventDefault();
+  const v=$('sec1').value.trim();
+  err=!norm(v)?'Digite um nome com letras ou números.':S.ps.some((p,i)=>i!==S.cur&&norm(p.s)===norm(v))?'Esse nome já está na lista. Escolha outro.':'';
+  if(err){draw();$('sec1').value=v;$('sec1').focus();return}
+  S.ps[S.cur].s=v;nextWriter();
+});
+$('app').addEventListener('change',e=>{const k=e.target.id;if(!['tema','meu','fk','rd','sec','voz','rule'].includes(k))return;
+  S[k]=['fk','rd','sec','voz'].includes(k)?+e.target.value:e.target.value;if(k==='tema'||k==='voz'){draw();$(k).focus()}else save()});
+const o=load(KEY);
+if(o&&V[o.ph]&&Array.isArray(o.ps))S={...fresh(),...o};
+if(S.ph==='write')S.ph='pass';if(S.ph==='read')S.ph='ready';
+draw();
+}
+</script>
+</body>
+</html>

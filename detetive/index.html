@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detetive</title>
+<meta name="description" content="Jogo de festa Detetive: o celular sorteia quem é assassino, detetive e vítima.">
+<link rel="stylesheet" href="../comum.css?v=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap">
+<style>:root{--sky:#0b4f4a;--glow:#1f8a70;--wall:#042622;--sheet:#eefaf5;--ink:#06302c;--soft:#2d5751;--line:#b9dcd0;--pick:#c9efdf;--no:#1b7a63}</style>
+</head>
+<body>
+<header><div class="bar"><div><a class="back" href="../">‹ Jogos</a><h1>Detetive</h1></div><p id="sub"></p></div><svg id="sky" viewBox="0 0 400 150" role="img" aria-label="Um par de olhos para cada jogador"></svg><div class="ground"></div></header>
+<main id="app"></main>
+<script src="../comum.js?v=1"></script>
+<script>
+{
+const KEY='detetive-v1',NOME={a:'Assassino',d:'Detetive',v:'Vítima'};
+const fresh=()=>({ph:'setup',ps:[],papel:[],na:1,ch:2,cur:0,fora:[],presos:[],erros:0,rev:false,msg:'',fim:''});
+let S=fresh(),sel=-1,ask='';
+const qtd=()=>S.na===2&&Roda.n.length>=7?2:1;
+const quem=p=>S.ps.filter((_,i)=>S.papel[i]===p);
+const livre=i=>!S.fora.includes(i)&&!S.presos.includes(i);
+const cards=a=>`<div class="emp curto">${a.map(i=>`<button data-a="pick" data-i="${i}" class="${i===sel?'sel':''}" aria-pressed="${i===sel}">${shield(i,S.ps[i])}<span>${esc(S.ps[i])}</span></button>`).join('')}</div>`;
+const V={
+setup(){const n=Roda.n.length;return `${Roda.html('Mínimo de 4 pessoas; com 6 ou mais fica melhor.')}
+  <details id="adj"><summary>Ajustes da partida</summary><div class="set">
+  <label>Assassinos<select id="na">${opt(S.na,[[1,'1'],[2,'2 (com 7 ou mais)']])}</select></label>
+  <label>Palpites do detetive<select id="ch">${opt(S.ch,[[1,'1'],[2,'2'],[3,'3']])}</select></label></div>
+  ${S.na===2&&n<7?'<p class="soft">Com menos de 7 pessoas, a partida terá só 1 assassino.</p>':''}</details>
+  <details><summary>Como se joga</summary><p>O celular passa de mão em mão e mostra em segredo o papel de cada um: assassino, detetive ou vítima.</p><p>Depois, todos se olham em silêncio. O <b>assassino</b> mata piscando para alguém, sem que os outros percebam. Quem recebe a piscada espera alguns segundos, diz “morri” e toca no próprio nome.</p><p>O <b>detetive</b> observa e, quando desconfiar, acusa pelo celular. Se o assassino piscar para o detetive, ele já descobriu quem é: basta acusar.</p><p>O detetive vence se prender os assassinos. Os assassinos vencem se não sobrar nenhuma vítima ou se acabarem os palpites.</p></details>
+  ${Roda.start(4)}`},
+pass(){const p=S.ps[S.cur];return `<div class="stage">${shield(S.cur,p)}<h2>Passe o celular para ${esc(p)}</h2><p class="soft">Os outros não podem olhar a tela. Pessoa ${S.cur+1} de ${S.ps.length}.</p><button class="go" data-a="ver">O celular está comigo</button></div>${leave()}`},
+papel(){const r=S.papel[S.cur],par=S.ps.filter((_,i)=>S.papel[i]==='a'&&i!==S.cur);return `<div class="stage"><p>${esc(S.ps[S.cur])}, seu papel é</p><div class="papel"><h2>${NOME[r]}</h2><p>${{a:'Pisque para as vítimas sem ninguém mais perceber.'+(par.length?` Seu parceiro no crime: ${esc(lista(par))}.`:''),d:'Descubra quem está piscando. Não conte a ninguém quem você é.',v:'Se alguém piscar para você, espere uns segundos, diga “morri” e toque no seu nome.'}[r]}</p></div><button class="go" data-a="prox">Já vi, esconder</button></div>`},
+play(){const viv=S.ps.map((_,i)=>i).filter(livre),r=S.ch-S.erros;return `<h2>Olho no olho, em silêncio</h2><p class="soft">Deixem o celular no meio da roda. Levou uma piscada? Espere uns segundos, diga “morri” e toque no seu nome.</p>
+  ${S.msg?`<div class="msg" role="status">${esc(S.msg)}</div>`:''}
+  ${cards(viv)}
+  ${sel>=0?`<div class="ask"><p>${esc(S.ps[sel])}, você morreu?</p><div class="row"><button class="yes" data-a="morri">Sim, morri</button><button class="no" data-a="nao">Não</button></div></div>`
+  :ask?`<div class="ask"><p>Só o detetive pode continuar. Todos vão saber quem você é.</p><div class="row"><button class="yes" data-a="acusar">Sou o detetive</button><button class="no" data-a="nao">Voltar</button></div></div>`
+  :`<button class="go" data-a="ask">${S.rev?`${esc(quem('d')[0])}, acusar alguém`:'Sou o detetive e vou acusar'}</button>`}
+  <p class="soft" style="text-align:center">${r===1?'Resta 1 palpite':`Restam ${r} palpites`} ao detetive.</p>
+  <div class="row" style="justify-content:center"><button data-a="undo" ${S.fora.length?'':'disabled'}>Desfazer última morte</button></div>${leave()}`},
+acusa(){return `<h2>${esc(quem('d')[0])}, quem é o assassino?</h2><p class="soft">Quem já morreu não pode dar dicas.</p>${cards(S.ps.map((_,i)=>i).filter(i=>livre(i)&&S.papel[i]!=='d'))}
+  ${sel>=0?`<div class="ask"><p>Acusar ${esc(S.ps[sel])}?</p><div class="row"><button class="yes" data-a="confirma">Acusar</button><button class="no" data-a="limpa">Não</button></div></div>`:''}
+  <div class="row" style="margin-top:20px;justify-content:center"><button data-a="volta">Voltar sem acusar</button></div>`},
+end(){const d=S.fim==='d',a=quem('a');return `<div class="stage"><h2>${d?`${esc(quem('d')[0])} resolveu o caso!`:`${esc(lista(a))} ${a.length>1?'escaparam':'escapou'}!`}</h2><p>${esc(S.msg)}</p></div>
+  <table><thead><tr><th>Jogador</th><th>Papel</th></tr></thead><tbody>${S.ps.map((p,i)=>`<tr><td>${esc(p)}</td><td>${S.papel[i]==='v'?'Vítima':`<b>${NOME[S.papel[i]]}</b>`}</td></tr>`).join('')}</tbody></table>
+  <button class="go" data-a="begin">Jogar outra rodada</button><div class="row" style="margin-top:12px;justify-content:center"><button class="txt" data-a="quit">Mudar jogadores ou ajustes</button></div>`}};
+function draw(top){
+  const st=S.ph==='setup';
+  document.body.className=st||S.ph==='end'?'wide':S.ph==='play'?'mid':'';
+  paint(V[S.ph]());$('sky').innerHTML=arte.detetive(st?Roda.n.length||6:S.ps.length,st?[]:[...S.fora,...S.presos]);store(KEY,S);
+  $('sub').textContent=st?'Cuidado com quem pisca para você.':S.ph==='play'?`${S.fora.length} ${S.fora.length===1?'morte':'mortes'}`:'';
+  if(top)scrollTo(0,0);
+}
+const go=ph=>{S.ph=ph;sel=-1;ask='';calm();draw(ph!=='setup')};
+const fim=(q,m)=>{S.fim=q;S.msg=m;go('end')};
+const A={
+  begin:()=>{
+    const ps=[...Roda.n],k=qtd();
+    if(ps.length<4)return go('setup');
+    S={...S,ps,papel:shuf(ps.map((_,i)=>i<k?'a':i===k?'d':'v')),cur:0,fora:[],presos:[],erros:0,rev:false,msg:'',fim:''};go('pass')},
+  ver:()=>go('papel'),
+  prox:()=>{S.cur++;go(S.cur<S.ps.length?'pass':'play')},
+  pick:i=>{sel=sel===i?-1:i;ask='';draw()},
+  nao:()=>{sel=-1;ask='';draw()},limpa:()=>{sel=-1;draw()},
+  morri:()=>{
+    if(S.papel[sel]!=='v'){S.msg='Só as vítimas saem da roda. Toque sempre no seu próprio nome.';return go('play')}
+    S.fora.push(sel);S.msg=`${S.ps[sel]} morreu.`;
+    if(S.ps.some((_,i)=>S.papel[i]==='v'&&livre(i)))go('play');else fim('a','Não sobrou nenhuma vítima.')},
+  undo:()=>{S.fora.pop();S.msg='';go('play')},
+  ask:()=>{if(S.rev)return go('acusa');ask=1;sel=-1;draw()},
+  acusar:()=>{S.rev=true;go('acusa')},volta:()=>go('play'),
+  confirma:()=>{
+    const n=S.ps[sel];
+    if(S.papel[sel]==='a'){
+      S.presos.push(sel);
+      if(quem('a').length===S.presos.length)return fim('d',`${n} era mesmo quem piscava. ${S.fora.length?`Mortes até a prisão: ${S.fora.length}.`:'E ninguém morreu!'}`);
+      S.msg=`${n} caiu em flagrante, mas ainda falta um assassino.`;
+    }else{
+      S.erros++;S.msg=`${n} é inocente.`;
+      if(S.erros>=S.ch)return fim('a',`${n} é inocente, e os palpites do detetive acabaram.`);
+    }
+    go('play')},
+  quit:()=>go('setup')};
+iniciar(A,draw);
+$('app').addEventListener('change',e=>{const k=e.target.id;if(k!=='na'&&k!=='ch')return;S[k]=+e.target.value;draw();$(k).focus()});
+const o=load(KEY);
+if(o&&V[o.ph]&&Array.isArray(o.ps))S={...fresh(),...o};
+if(S.ph==='papel')S.ph='pass';
+draw();
+}
+</script>
+
+</body>
+</html>
