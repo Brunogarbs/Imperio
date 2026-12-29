@@ -58,3 +58,4 @@ details{margin-top:28px;border-top:2px solid var(--line);padding-top:8px}summary
 .fala p{margin:0}.fala p+p{margin-top:10px}
 .curto button{min-height:64px}
 [hidden]{display:none!important}
+@media (max-width:350px){body:not(.wide) header h1{font-size:18px}.bar{gap:10px}}
