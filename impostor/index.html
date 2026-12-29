@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Impostor</title>
+<meta name="description" content="Jogo de festa Impostor: todos sabem a palavra secreta, menos uma pessoa. Descubra quem está disfarçando.">
+<link rel="stylesheet" href="../comum.css?v=2">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap">
+<style>:root{--sky:#0b3f86;--glow:#2c86d8;--wall:#062550;--sheet:#eef6ff;--ink:#0a2140;--soft:#33506f;--line:#bfd8f0;--pick:#cfe5ff;--no:#2a6fb8}
+.acts.par :last-child{grid-column:auto}
+.ordem{margin:12px 0;padding-left:1.8em;font-size:19px;font-weight:600}.ordem li{padding:4px 0;overflow-wrap:anywhere}</style>
+</head>
+<body>
+<header><div class="bar"><div><a class="back" href="../">‹ Jogos</a><h1>Impostor</h1></div><p id="sub"></p></div><svg id="sky" viewBox="0 0 400 150" role="img" aria-label="Um balão de fala para cada jogador"></svg><div class="ground"></div></header>
+<main id="app"></main>
+<script src="../comum.js?v=2"></script>
+<script src="palavras.js?v=1"></script>
+<script>
+{
+const KEY='impostor-v1';
+const fresh=()=>({ph:'setup',ps:[],imp:[],tema:'mix',cat:'',pal:'',usadas:[],ni:0,dica:1,erro:'acaba',cur:0,fora:[],ini:0,rod:1,rever:false,msg:'',fim:''});
+let S=fresh(),sel=-1;
+const vivo=i=>!S.fora.includes(i),vivos=()=>S.ps.map((_,i)=>i).filter(vivo),resta=()=>S.imp.filter(vivo);
+const nomes=a=>lista(a.map(i=>S.ps[i]));
+const nImp=n=>Math.min(Math.max(1,Math.floor((n-1)/3)),S.ni||(n<8?1:2));
+// Fala primeiro quem foi sorteado; quem já saiu é pulado
+const ordem=()=>{const n=S.ps.length;return S.ps.map((_,k)=>(S.ini+k)%n).filter(vivo)};
+const cards=a=>`<div class="emp curto">${a.map(i=>`<button data-a="pick" data-i="${i}" class="${i===sel?'sel':''}" aria-pressed="${i===sel}">${shield(i,S.ps[i])}<span>${esc(S.ps[i])}</span></button>`).join('')}</div>`;
+const V={
+setup(){const n=Roda.n.length;return `${Roda.html('Mínimo de 3 pessoas; com 5 ou mais fica melhor.')}
+  <label class="tema">Tema das palavras<select id="tema">${opt(S.tema,[['mix','Misturar todos'],...Object.keys(PALAVRAS).map(k=>[k,k])])}</select></label>
+  <details id="adj"><summary>Ajustes da partida</summary><div class="set">
+  <label>Impostores<select id="ni">${opt(S.ni,[[0,'Automático'],[1,'1'],[2,'2'],[3,'3']])}</select></label>
+  <label>Impostor sabe o tema<select id="dica">${opt(S.dica,[[1,'Sim'],[0,'Não, é mais difícil']])}</select></label>
+  <label class="w">Se a turma votar em um inocente<select id="erro">${opt(S.erro,[['acaba','O impostor vence na hora'],['segue','A pessoa sai e a partida continua']])}</select></label></div>
+  ${n>=3?`<p class="soft">Com ${n} pessoas: ${nImp(n)} ${nImp(n)>1?'impostores':'impostor'}.</p>`:''}</details>
+  <details><summary>Como se joga</summary><p>Todos recebem a mesma palavra em segredo, menos o <b>impostor</b>, que não sabe qual é.</p><p>Na sua vez, diga em voz alta <b>uma palavra só</b> que tenha a ver com a palavra secreta. Se for óbvia demais, você entrega tudo ao impostor. Se for estranha demais, vão desconfiar de você.</p><p>Depois, a turma conversa e vota. O impostor vence se escapar. E, mesmo descoberto, tem uma última chance: se adivinhar a palavra, ele vence.</p></details>
+  ${Roda.start(3)}`},
+pass(){const p=S.ps[S.cur];return `<div class="stage">${shield(S.cur,p)}<h2>Passe o celular para ${esc(p)}</h2><p class="soft">Os outros não podem olhar a tela.${S.rever?'':` Pessoa ${S.cur+1} de ${S.ps.length}.`}</p><button class="go" data-a="ver">O celular está comigo</button></div>${leave()}`},
+papel(){const im=S.imp.includes(S.cur),par=S.imp.filter(i=>i!==S.cur);return `<div class="stage"><p>${esc(S.ps[S.cur])}, ${im?'atenção':'a palavra secreta é'}</p><div class="papel"><h2>${im?'Você é o impostor':esc(S.pal)}</h2><p>${im?`${S.dica?`Tema: ${esc(S.cat)}. `:''}Escute as dicas, disfarce e tente descobrir a palavra.${par.length?` Com você: ${esc(nomes(par))}.`:''}`:`Tema: ${esc(S.cat)}. Dê uma dica que prove que você sabe, sem entregar a palavra.`}</p></div><button class="go" data-a="prox">Já vi, esconder</button></div>`},
+dicas(){const o=ordem();return `<div class="turn">${shield(o[0],S.ps[o[0]])}<div><p>${S.rod>1?`Rodada ${S.rod}. `:''}Quem começa</p><h2>${esc(S.ps[o[0]])}</h2></div></div>
+  ${S.msg?`<div class="msg" role="status">${esc(S.msg)}</div>`:''}
+  <p style="margin-top:20px">Cada um diz <b>uma palavra</b> como dica, nesta ordem:</p>
+  <ol class="ordem">${o.map(i=>`<li>${esc(S.ps[i])}</li>`).join('')}</ol>
+  <p class="soft">Se quiserem, façam mais uma volta de dicas antes de votar.</p>
+  <button class="go" data-a="votar">Ir para a votação</button>
+  <div class="row" style="margin-top:16px;justify-content:center"><button data-a="esqueci">Esqueci a minha palavra</button></div>${leave()}`},
+esqueci(){return `<h2>Quem quer rever?</h2><p class="soft">Toque no seu nome. O celular mostra de novo só para você.</p>${cards(vivos())}
+  ${sel>=0?`<div class="ask"><p>Mostrar só para ${esc(S.ps[sel])}?</p><div class="row"><button class="yes" data-a="rever">Mostrar</button><button class="no" data-a="limpa">Não</button></div></div>`:''}
+  <div class="row" style="margin-top:20px;justify-content:center"><button data-a="volta">Voltar</button></div>`},
+voto(){return `<h2>Quem é o impostor?</h2><p class="soft">Conversem à vontade. No três, todos apontam para alguém. Toque em quem recebeu mais votos.</p>${cards(vivos())}
+  ${sel>=0?`<div class="ask"><p>A turma acusa ${esc(S.ps[sel])}?</p><div class="row"><button class="yes" data-a="acusa">Sim, revelar</button><button class="no" data-a="limpa">Não</button></div></div>`:''}
+  <div class="row" style="margin-top:20px;justify-content:center"><button data-a="empate">Empate, mais dicas</button></div>${leave()}`},
+chute(){const i=S.fora.at(-1);return `<div class="stage">${shield(i,S.ps[i])}<h2>${esc(S.ps[i])} é impostor!</h2><p>Última chance: diga em voz alta qual é a palavra secreta. Só depois toquem no botão.</p><button class="go" data-a="mostra">Mostrar a palavra</button></div>`},
+confere(){return `<div class="stage"><p>A palavra secreta era</p><div class="papel"><h2>${esc(S.pal)}</h2></div><h2>${esc(S.ps[S.fora.at(-1)])} acertou?</h2><div class="acts par"><button data-a="acertou">Acertou</button><button data-a="errou">Errou</button></div></div>`},
+end(){const t=S.fim==='t',m=S.imp.length>1;return `<div class="stage"><h2>${t?'A turma venceu!':m?'Os impostores venceram!':'O impostor venceu!'}</h2><p>${esc(S.msg)}</p><div class="papel"><p>A palavra secreta era</p><h2>${esc(S.pal)}</h2><p>${m?'Impostores':'Impostor'}: ${esc(nomes(S.imp))}</p></div></div>
+  <button class="go" data-a="begin">Jogar outra rodada</button><div class="row" style="margin-top:12px;justify-content:center"><button class="txt" data-a="quit">Mudar jogadores ou tema</button></div>`}};
+function draw(top){
+  const st=S.ph==='setup',fim=S.ph==='end';
+  document.body.className=st||fim?'wide':S.ph==='dicas'?'mid':'';
+  paint(V[S.ph]());$('sky').innerHTML=arte.impostor(st?Roda.n.length||6:S.ps.length,st?[]:S.fora,fim?S.imp:[]);store(KEY,S);
+  $('sub').textContent=st?'Todo mundo sabe a palavra. Quase todo mundo.':S.ph==='dicas'||S.ph==='voto'?`Rodada ${S.rod}`:'';
+  if(top)scrollTo(0,0);
+}
+const go=ph=>{S.ph=ph;sel=-1;calm();draw(ph!=='setup')};
+const fim=(q,m)=>{S.fim=q;S.msg=m;go('end')};
+const rodada=m=>{S.rod++;S.msg=m;S.ini=(ordem()[1]??S.ini);go('dicas')};
+// Sorteia uma palavra que ainda não saiu; quando o tema acaba, recomeça
+function sorteia(){
+  const todas=Object.entries(PALAVRAS).filter(([k])=>S.tema==='mix'||k===S.tema).flatMap(([k,a])=>a.map(p=>[k,p]));
+  let livres=todas.filter(([,p])=>!S.usadas.includes(p));
+  if(!livres.length){S.usadas=S.usadas.filter(u=>!todas.some(([,p])=>p===u));livres=todas}
+  [S.cat,S.pal]=shuf(livres)[0];S.usadas.push(S.pal);
+}
+const A={
+  begin:()=>{
+    const ps=[...Roda.n],n=ps.length;if(n<3)return go('setup');
+    S={...S,ps,imp:shuf(ps.map((_,i)=>i)).slice(0,nImp(n)),cur:0,fora:[],ini:Math.floor(Math.random()*n),rod:1,rever:false,msg:'',fim:''};sorteia();go('pass')},
+  ver:()=>go('papel'),
+  prox:()=>{if(S.rever){S.rever=false;return go('dicas')}S.cur++;go(S.cur<S.ps.length?'pass':'dicas')},
+  pick:i=>{sel=sel===i?-1:i;draw()},limpa:()=>{sel=-1;draw()},
+  esqueci:()=>go('esqueci'),volta:()=>go('dicas'),
+  rever:()=>{S.cur=sel;S.rever=true;go('pass')},
+  votar:()=>go('voto'),empate:()=>rodada('Deu empate. Mais uma volta de dicas.'),
+  acusa:()=>{
+    const i=sel,n=S.ps[i];S.fora.push(i);
+    if(S.imp.includes(i))return resta().length?rodada(`${n} era impostor! Mas ainda ${resta().length>1?`faltam ${resta().length}`:'falta 1'}.`):go('chute');
+    if(S.erro==='acaba')return fim('i',`${n} é inocente.`);
+    if(resta().length*2>=vivos().length)return fim('i',`${n} é inocente, e a turma ficou sem votos para vencer.`);
+    rodada(`${n} é inocente e saiu do jogo.`)},
+  mostra:()=>go('confere'),
+  acertou:()=>fim('i',`${S.ps[S.fora.at(-1)]} foi para a berlinda, mas adivinhou a palavra.`),
+  errou:()=>fim('t',`${S.ps[S.fora.at(-1)]} não descobriu a palavra.`),
+  quit:()=>{S.rever=false;go('setup')}};
+iniciar(A,draw);
+$('app').addEventListener('change',e=>{const k=e.target.id;if(!['tema','ni','dica','erro'].includes(k))return;
+  S[k]=k==='ni'||k==='dica'?+e.target.value:e.target.value;draw();$(k).focus()});
+const o=load(KEY);
+if(o&&V[o.ph]&&Array.isArray(o.ps))S={...fresh(),...o};
+if(S.tema!=='mix'&&!PALAVRAS[S.tema])S.tema='mix';
+if(S.ph==='papel')S.ph='pass';
+draw();
+}
+</script>
+</body>
+</html>

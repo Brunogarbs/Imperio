@@ -46,6 +46,15 @@ detetive(n,fora=[],pisca=-1){
     o+=`<path d="M-34 -31Q-20 -40 -6 -31M6 -31Q20 -40 34 -31" fill="none" stroke="${fora.includes(i)?'#5c8f87':COL[i%12]}" stroke-width="6" stroke-linecap="round"/></g>`;
   }
   return o},
+impostor(n,fora=[],imp=[]){
+  const rows=n>8?2:1,per=Math.ceil(n/rows),w=Math.min(400/per,88),k=w/88*(rows>1?.95:1);
+  let o='';
+  for(let i=0;i<n;i++){
+    const r=Math.floor(i/per),c=r===rows-1?n-per*r:per,x=200+(i%per-(c-1)/2)*w,y=(rows===1?72:38+r*66)+(i%2?7:-7)*k,q=imp.includes(i);
+    o+=`<g transform="translate(${x} ${y}) scale(${k})" opacity="${fora.includes(i)&&!q?.35:1}"><path d="M-26 -28H26Q38 -28 38 -16V10Q38 22 26 22H2L${i%2?'14 40':'-14 40'}L-14 22H-26Q-38 22 -38 10V-16Q-38 -28 -26 -28Z" fill="${q?'#0a2140':COL[i%12]}"/>`
+    +(q?'<text y="13" text-anchor="middle" font-family="Lexend,sans-serif" font-weight="800" font-size="44" fill="#ffd21f">?</text>':'<g fill="#0a2140"><circle cx="-17" cy="-3" r="5.5"/><circle cy="-3" r="5.5"/><circle cx="17" cy="-3" r="5.5"/></g>')+'</g>';
+  }
+  return o},
 cidade(n,fora=[]){
   const w=Math.min(400/n,58),x0=(400-w*n)/2;
   let o='<path d="M322 18A30 30 0 1 0 352 60A25 25 0 1 1 322 18Z" fill="#ffe9a0"/>';
